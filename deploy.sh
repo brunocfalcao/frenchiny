@@ -14,6 +14,8 @@ rsync -az --delete \
   --exclude 'node_modules' \
   --exclude 'mobile' \
   --exclude '.env' \
+  --exclude '.deployed-tag' \
+  --exclude 'db-backups' \
   --exclude 'storage/logs/*.log' \
   --exclude 'storage/app/private/*' \
   --exclude 'storage/framework/cache/data/*' \

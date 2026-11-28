@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\DailyWord;
 use App\Models\Exercise;
+use App\Services\Ai\AiSettingsManager;
 use App\Services\Ai\FrenchAiClient;
 use App\Services\Ai\FrenchSpeechClient;
 use App\Services\Workflows\FrenchinyWorkflows;
@@ -183,7 +184,7 @@ it('saves encrypted LLM provider keys, primary and fallback routes with effort, 
         ->assertJsonPath('settings.providers.openai.masked_key', 'sk-o…9999')
         ->assertJsonPath('settings.lanes.text.fallback.masked_custom_key', 'sk-f…1234');
 
-    $routes = app(\App\Services\Ai\AiSettingsManager::class)->routesFor('text');
+    $routes = app(AiSettingsManager::class)->routesFor('text');
     expect($routes)->toHaveCount(2);
     expect($routes[0]['model'])->toBe('claude-haiku-5-5');
     expect($routes[0]['api_key'])->toBe('sk-ant-live-secret-8888');

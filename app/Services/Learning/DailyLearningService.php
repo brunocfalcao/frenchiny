@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\Ai\FallbackFrenchDeck;
 use App\Services\Workflows\FrenchinyWorkflows;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 
 class DailyLearningService
@@ -206,7 +207,7 @@ class DailyLearningService
             ->orderByDesc('attempt_date')
             ->limit(90)
             ->pluck('attempt_date')
-            ->map(fn (mixed $d): string => $d instanceof \Carbon\CarbonInterface ? $d->toDateString() : (string) $d)
+            ->map(fn (mixed $d): string => $d instanceof CarbonInterface ? $d->toDateString() : (string) $d)
             ->all();
 
         if ($dates === []) {
