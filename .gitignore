@@ -20,6 +20,7 @@
 /public/storage
 /storage/*.key
 /storage/app/private/tts
+/storage/app/private/word-images
 /storage/pail
 /vendor
 /database/database.sqlite

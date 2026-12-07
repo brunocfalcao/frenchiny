@@ -1,12 +1,14 @@
+import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AiSettingsSummary, api } from '../api/client';
+import { AiSettingsSummary, api, LanguageOverview } from '../api/client';
 import { PrimaryAction, SecondaryAction, SectionKicker, TagPill } from '../components/flat/FlatControls';
 import { tabBarClearance } from '../components/GlassTabBar';
 import { haptic } from '../haptics';
-import { colors, gap, radius, spacing, type, usePalette } from '../theme';
+import { getLanguageMeta, uiStrings } from '../i18n';
+import { colors, gap, radius, spacing, tap, type, usePalette } from '../theme';
 
 type CapabilityKey = 'text' | 'voice' | 'images';
 type SlotKey = 'primary' | 'fallback';
@@ -70,23 +72,37 @@ function buildDraftLanes(
 
 export function SettingsScreen({
   settings,
+  learningLanguage,
+  fallbackLanguage,
+  languagesOverview,
   offlineCacheCount,
   pendingSyncCount,
   isOffline,
   loading,
   onRefresh,
+  onClearLocalData,
+  onOpenLanguagePicker,
   onSettingsSaved,
 }: {
   settings: AiSettingsSummary | null;
+  learningLanguage: string;
+  fallbackLanguage: string;
+  languagesOverview: LanguageOverview | null;
   offlineCacheCount: number;
   pendingSyncCount: number;
   isOffline: boolean;
   loading: boolean;
   onRefresh: () => void;
+  /** Clears the phone cache and reloads from the server; resolves true when the server reload succeeded. */
+  onClearLocalData: () => Promise<boolean>;
+  onOpenLanguagePicker: () => void;
   onSettingsSaved: (next: AiSettingsSummary) => void;
 }) {
   const insets = useSafeAreaInsets();
   const pal = usePalette();
+  const t = uiStrings(learningLanguage);
+  const learningMeta = getLanguageMeta(learningLanguage);
+  const fallbackMeta = getLanguageMeta(fallbackLanguage);
 
   const [activeLane, setActiveLane] = useState<CapabilityKey>('text');
   const [providerKeys, setProviderKeys] = useState<Record<string, string>>({
@@ -98,6 +114,8 @@ export function SettingsScreen({
   const [lanes, setLanes] = useState(() => buildDraftLanes(settings));
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const [clearing, setClearing] = useState(false);
+  const [clearFeedback, setClearFeedback] = useState<{ kind: 'done' | 'offline' | 'error'; text: string } | null>(null);
 
   useEffect(() => {
     if (settings) {
@@ -159,6 +177,30 @@ export function SettingsScreen({
     }
   };
 
+  const runClearLocalData = async () => {
+    setClearing(true);
+    setClearFeedback(null);
+    try {
+      const reloaded = await onClearLocalData();
+      setClearFeedback(
+        reloaded ? { kind: 'done', text: t.clearLocalDataDone } : { kind: 'offline', text: t.clearLocalDataOffline },
+      );
+      haptic.success();
+    } catch {
+      setClearFeedback({ kind: 'error', text: t.clearLocalDataFailed });
+      haptic.error();
+    } finally {
+      setClearing(false);
+    }
+  };
+
+  const confirmClearLocalData = () => {
+    Alert.alert(t.clearLocalDataConfirmTitle, t.clearLocalDataConfirmBody, [
+      { text: t.clearLocalDataCancel, style: 'cancel' },
+      { text: t.clearLocalDataConfirm, style: 'destructive', onPress: () => void runClearLocalData() },
+    ]);
+  };
+
   const providers = settings ? Object.values(settings.providers) : [];
   const efforts = settings?.efforts ?? ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
   const laneProviders = providers.filter((p) => p.capabilities.includes(activeLane));
@@ -175,11 +217,45 @@ export function SettingsScreen({
     >
       <View style={styles.topRow}>
         <View>
-          <SectionKicker label="CONFIGURATION" />
-          <Text style={styles.pageTitle}>Réglages</Text>
-          <Text style={styles.subtitle}>Modèles IA, clés API et réserve hors ligne.</Text>
+          <SectionKicker label={t.settingsKicker} />
+          <Text style={styles.pageTitle}>{t.settingsTitle}</Text>
+          <Text style={styles.subtitle}>{t.settingsSubtitle}</Text>
         </View>
-        {isOffline && <TagPill label="Hors ligne" tone="amber" />}
+        {isOffline && <TagPill label={t.offlineLabel} tone="amber" />}
+      </View>
+
+      <View style={[styles.card, { borderColor: pal.line }]}>
+        <SectionKicker label={t.languagesKicker} />
+        <Text style={styles.cardTitle}>{t.languagesTitle}</Text>
+        <View style={styles.statsRow}>
+          <View style={[styles.miniStat, { backgroundColor: pal.paperWarm }]}>
+            <Text style={styles.miniValue}>{learningMeta.flag}</Text>
+            <Text style={styles.miniLabel}>{learningMeta.nativeName}</Text>
+          </View>
+          <View style={[styles.miniStat, { backgroundColor: pal.paperWarm }]}>
+            <Text style={styles.miniValue}>{fallbackMeta.flag}</Text>
+            <Text style={styles.miniLabel}>{fallbackMeta.nativeName}</Text>
+          </View>
+        </View>
+        {languagesOverview && (
+          <View style={styles.chipRow}>
+            {languagesOverview.languages
+              .filter((l) => l.attempted_count > 0)
+              .map((l) => (
+                <TagPill
+                  key={l.code}
+                  label={`${l.flag} ${l.code.toUpperCase()} · ${l.attempted_count}`}
+                  tone={l.code === learningLanguage ? 'blue' : 'neutral'}
+                />
+              ))}
+          </View>
+        )}
+        <PrimaryAction
+          label={t.languagesTitle}
+          icon="language-outline"
+          disabled={isOffline}
+          onPress={onOpenLanguagePicker}
+        />
       </View>
 
       <View style={[styles.card, { borderColor: pal.line }]}>
@@ -204,6 +280,37 @@ export function SettingsScreen({
           disabled={loading}
           onPress={onRefresh}
         />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t.clearLocalData}
+          disabled={clearing || loading}
+          onPress={() => {
+            haptic.tap();
+            confirmClearLocalData();
+          }}
+          style={({ pressed }) => [
+            styles.clearButton,
+            { borderColor: pal.red, backgroundColor: pal.paper },
+            (clearing || loading) && styles.clearButtonDisabled,
+            pressed && styles.clearButtonPressed,
+          ]}
+        >
+          <Ionicons name="trash-outline" size={20} color={pal.red} />
+          <Text style={[styles.clearLabel, { color: pal.red }]}>{t.clearLocalData}</Text>
+        </Pressable>
+        {clearFeedback && (
+          <Text
+            style={[
+              styles.feedback,
+              {
+                color:
+                  clearFeedback.kind === 'done' ? pal.green : clearFeedback.kind === 'offline' ? pal.amberInk : pal.red,
+              },
+            ]}
+          >
+            {clearFeedback.text}
+          </Text>
+        )}
       </View>
 
       <View style={[styles.card, { borderColor: pal.line }]}>
@@ -471,4 +578,17 @@ const styles = StyleSheet.create({
   },
   chipTextSmall: { ...type.footnote, fontWeight: '700' },
   feedback: { ...type.detail, fontWeight: '700' },
+  clearButton: {
+    minHeight: tap.minimum,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing(1),
+    borderRadius: radius.control,
+    borderWidth: 1.5,
+    paddingHorizontal: spacing(1.5),
+  },
+  clearButtonDisabled: { opacity: 0.5 },
+  clearButtonPressed: { opacity: 0.88 },
+  clearLabel: { ...type.detail, fontWeight: '800' },
 });

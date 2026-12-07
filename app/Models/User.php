@@ -19,10 +19,35 @@ class User extends Authenticatable
     /** @var list<string> */
     protected $fillable = [
         'device_id',
+        'learning_language',
+        'fallback_language',
         'name',
         'email',
         'password',
     ];
+
+    public function learningLanguage(): string
+    {
+        return \App\Services\Learning\LanguageCatalog::normalize(
+            $this->learning_language,
+            \App\Services\Learning\LanguageCatalog::DEFAULT_LEARNING,
+        );
+    }
+
+    public function fallbackLanguage(): string
+    {
+        $learning = $this->learningLanguage();
+        $fallback = \App\Services\Learning\LanguageCatalog::normalize(
+            $this->fallback_language,
+            \App\Services\Learning\LanguageCatalog::DEFAULT_FALLBACK,
+        );
+
+        if ($fallback === $learning) {
+            return $learning === 'en' ? 'fr' : 'en';
+        }
+
+        return $fallback;
+    }
 
     /** @var list<string> */
     protected $hidden = [

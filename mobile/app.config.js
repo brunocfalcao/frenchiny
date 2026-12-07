@@ -16,6 +16,12 @@ module.exports = {
       bundleIdentifier: variant.bundleIdentifier,
       infoPlist: {
         CFBundleDisplayName: variant.displayName,
+        ...(variant.key === 'local'
+          ? {
+              NSLocalNetworkUsageDescription:
+                'Frenchiny (local) se connecte directement à ton Mac sur le Wi-Fi local pour synchroniser tes exercices et illustrations.',
+            }
+          : {}),
         NSAppTransportSecurity: {
           NSAllowsLocalNetworking: true,
         },
@@ -31,6 +37,7 @@ module.exports = {
     extra: {
       appVariant: variant.key,
       apiUrl: variant.apiUrl,
+      apiUrls: variant.apiUrls,
       ...(variant.tunnelPass ? { tunnelPass: variant.tunnelPass } : {}),
     },
   },

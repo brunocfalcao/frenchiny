@@ -18,9 +18,11 @@ class TodayController extends Controller
     {
         /** @var User $user */
         $user = $request->user();
+        $language = $user->learningLanguage();
+        $fallback = $user->fallbackLanguage();
 
-        $dailyWord = $learning->resolveTodayWord();
-        $stats = $learning->statsFor($user);
+        $dailyWord = $learning->resolveTodayWord($language, $fallback);
+        $stats = $learning->statsFor($user, $language);
 
         // Always deliver a rolling offline-ready cache (default 10 exercises) so the iPhone works without internet.
         $cacheSize = max(
@@ -31,9 +33,10 @@ class TodayController extends Controller
         $exercises = $learning->pickExercisesFor($user, $cacheSize);
 
         return response()->json([
-            'daily_word' => (new DailyWordResource($dailyWord))->resolve($request),
+            'daily_word' => $dailyWord !== null ? (new DailyWordResource($dailyWord))->resolve($request) : null,
             'exercises' => ExerciseResource::collection($exercises)->resolve($request),
             'progress' => $stats,
+            'languages' => $learning->languageOverviewFor($user),
         ]);
     }
 }

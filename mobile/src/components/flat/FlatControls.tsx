@@ -3,6 +3,7 @@ import React from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { haptic } from '../../haptics';
+import { getLanguageMeta, uiStrings } from '../../i18n';
 import { colors, gap, radius, spacing, tap, type, usePalette } from '../../theme';
 import { RIBBON_ROOM, TapEnd } from './SlantEnd';
 
@@ -192,20 +193,33 @@ export function SectionKicker({ label }: { label: string }) {
 }
 
 export function LanguageSwitch({
-  showingEnglish,
+  showingFallback,
+  learningLanguage = 'fr',
+  fallbackLanguage = 'en',
+  loading = false,
   onToggle,
 }: {
-  showingEnglish: boolean;
+  showingFallback: boolean;
+  learningLanguage?: string;
+  fallbackLanguage?: string;
+  loading?: boolean;
   onToggle: () => void;
 }) {
   const pal = usePalette();
-  const label = showingEnglish ? 'Français' : 'English';
+  const learningMeta = getLanguageMeta(learningLanguage);
+  const fallbackMeta = getLanguageMeta(fallbackLanguage);
+  const label = loading
+    ? uiStrings(learningLanguage).translating
+    : showingFallback
+      ? learningMeta.nativeName
+      : fallbackMeta.nativeName;
 
   return (
     <Pressable
       accessibilityRole="switch"
-      accessibilityLabel={showingEnglish ? 'Afficher en français' : 'Afficher en anglais'}
-      accessibilityState={{ checked: showingEnglish }}
+      accessibilityLabel={label}
+      accessibilityState={{ checked: showingFallback }}
+      disabled={loading}
       hitSlop={8}
       onPress={() => {
         haptic.select();
@@ -214,21 +228,26 @@ export function LanguageSwitch({
       style={({ pressed }) => [
         styles.langSwitch,
         {
-          backgroundColor: showingEnglish ? pal.actionSoft : pal.paperWarm,
-          borderColor: showingEnglish ? pal.actionFace : pal.line,
+          backgroundColor: showingFallback ? pal.actionSoft : pal.paperWarm,
+          borderColor: showingFallback ? pal.actionFace : pal.line,
         },
+        loading && styles.disabled,
         pressed && styles.pressed,
       ]}
     >
-      <Ionicons
-        name="language-outline"
-        size={15}
-        color={showingEnglish ? pal.actionInk : pal.inkSoft}
-      />
+      {loading ? (
+        <ActivityIndicator size="small" color={pal.actionInk} />
+      ) : (
+        <Ionicons
+          name="language-outline"
+          size={15}
+          color={showingFallback ? pal.actionInk : pal.inkSoft}
+        />
+      )}
       <Text
         style={[
           styles.langSwitchLabel,
-          { color: showingEnglish ? pal.actionInk : pal.ink },
+          { color: showingFallback ? pal.actionInk : pal.ink },
         ]}
       >
         {label}
@@ -239,14 +258,17 @@ export function LanguageSwitch({
 
 export function SpeakButton({
   state,
+  lang = 'fr',
   onPress,
 }: {
   state: 'idle' | 'loading' | 'playing';
+  lang?: string;
   onPress: () => void;
 }) {
   const pal = usePalette();
   const active = state !== 'idle';
-  const label = state === 'loading' ? 'Audio…' : state === 'playing' ? 'Stop' : 'Écouter';
+  const copy = uiStrings(lang);
+  const label = state === 'loading' ? copy.audioLoading : state === 'playing' ? copy.stop : copy.listen;
 
   return (
     <Pressable

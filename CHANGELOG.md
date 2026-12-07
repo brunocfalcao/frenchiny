@@ -2,6 +2,14 @@
 
 All notable changes to Frenchiny are documented here.
 
+## Unreleased
+
+- Dynamic multi-language learning support (configurable learning and fallback languages with German starter deck and localized mobile UI).
+- Personal word lookups with async AI generation, on-demand translation, tense/sentence audio playback, retry, and deletion.
+- 7-day daily word history, enriched daily word details with English translations, and generated word illustrations with local/mobile caching.
+- Dedicated Verbs practice screen grouped by verb focus tracks.
+- Local Wi-Fi LAN fallback URLs for `Frenchiny (local)` builds with production mix-up guards.
+
 ## v0.1.0 - 2026-11-28
 
 - Initial Laravel 13 API + PostgreSQL + Scarlett workflow engine for intermediate real-life French learning.

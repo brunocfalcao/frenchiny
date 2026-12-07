@@ -6,8 +6,10 @@ namespace App\Providers;
 
 use App\Services\Ai\AiSettingsManager;
 use App\Services\Ai\FrenchAiClient;
+use App\Services\Ai\FrenchImageClient;
 use App\Services\Ai\FrenchSpeechClient;
 use App\Services\Ai\RoutedFrenchAiClient;
+use App\Services\Ai\RoutedFrenchImageClient;
 use App\Services\Ai\RoutedFrenchSpeechClient;
 use Illuminate\Support\ServiceProvider;
 
@@ -23,6 +25,10 @@ class AppServiceProvider extends ServiceProvider
 
         $this->app->singleton(FrenchSpeechClient::class, function ($app): FrenchSpeechClient {
             return new RoutedFrenchSpeechClient($app->make(AiSettingsManager::class));
+        });
+
+        $this->app->singleton(FrenchImageClient::class, function ($app): FrenchImageClient {
+            return new RoutedFrenchImageClient($app->make(AiSettingsManager::class));
         });
     }
 

@@ -1,19 +1,38 @@
-import { File, Paths } from 'expo-file-system';
+import { Directory, File, Paths } from 'expo-file-system';
 
-import { AiSettingsSummary, api, DailyWord, ExerciseItem, MistakeItem, ProgressStats } from './api/client';
+import {
+  AiSettingsSummary,
+  api,
+  DailyWord,
+  ExerciseItem,
+  LanguageOverview,
+  MistakeItem,
+  ProgressStats,
+  VerbTrack,
+  WordLookup,
+} from './api/client';
 
-const SNAPSHOT_FILE = 'frenchiny-offline-snapshot.json';
+const LEGACY_SNAPSHOT_FILE = 'frenchiny-offline-snapshot.json';
+const LANG_PREFS_FILE = 'frenchiny-language-prefs.json';
 const PENDING_FILE = 'frenchiny-pending-answers.json';
 
 export const OFFLINE_CACHE_TARGET = 10;
+
+export interface LanguagePrefs {
+  learningLanguage: string;
+  fallbackLanguage: string;
+}
 
 export interface OfflineSnapshot {
   dailyWord: DailyWord | null;
   exercises: ExerciseItem[];
   words: DailyWord[];
+  wordLookups?: WordLookup[];
+  verbs?: VerbTrack[];
   mistakes: MistakeItem[];
   progress: ProgressStats | null;
   settings: AiSettingsSummary | null;
+  languages?: LanguageOverview | null;
   savedAt: string;
 }
 
@@ -44,12 +63,35 @@ function writeJsonFile(filename: string, data: unknown): void {
   }
 }
 
-export function loadOfflineSnapshot(): OfflineSnapshot | null {
-  return readJsonFile<OfflineSnapshot>(SNAPSHOT_FILE);
+function snapshotFilename(learningLanguage: string): string {
+  const safe = learningLanguage.replace(/[^a-z]/gi, '').toLowerCase() || 'fr';
+  return `frenchiny-offline-snapshot-${safe}.json`;
 }
 
-export function saveOfflineSnapshot(snapshot: OfflineSnapshot): void {
-  writeJsonFile(SNAPSHOT_FILE, snapshot);
+export function loadLanguagePrefs(): LanguagePrefs {
+  return readJsonFile<LanguagePrefs>(LANG_PREFS_FILE) ?? {
+    learningLanguage: 'fr',
+    fallbackLanguage: 'en',
+  };
+}
+
+export function saveLanguagePrefs(prefs: LanguagePrefs): void {
+  writeJsonFile(LANG_PREFS_FILE, prefs);
+}
+
+export function loadOfflineSnapshot(learningLanguage = 'fr'): OfflineSnapshot | null {
+  const perLang = readJsonFile<OfflineSnapshot>(snapshotFilename(learningLanguage));
+  if (perLang) {
+    return perLang;
+  }
+  if (learningLanguage === 'fr') {
+    return readJsonFile<OfflineSnapshot>(LEGACY_SNAPSHOT_FILE);
+  }
+  return null;
+}
+
+export function saveOfflineSnapshot(snapshot: OfflineSnapshot, learningLanguage = 'fr'): void {
+  writeJsonFile(snapshotFilename(learningLanguage), snapshot);
 }
 
 export function loadPendingAnswers(): PendingAnswer[] {
@@ -114,4 +156,76 @@ export function mergeExerciseCache(existing: ExerciseItem[], incoming: ExerciseI
     }
   }
   return Array.from(map.values()).slice(0, Math.max(OFFLINE_CACHE_TARGET, incoming.length));
+}
+
+const inFlightImages = new Map<number, Promise<string | null>>();
+
+export function getCachedWordImageUri(wordId: number): string | null {
+  try {
+    const file = new File(Paths.document, `frenchiny-word-img-${wordId}.jpg`);
+    if (file.exists && file.size > 0) {
+      return file.uri;
+    }
+  } catch {
+    // Ignore file check errors.
+  }
+
+  return null;
+}
+
+export async function ensureWordImageCached(wordId: number): Promise<string | null> {
+  const existing = getCachedWordImageUri(wordId);
+  if (existing) {
+    return existing;
+  }
+
+  const pending = inFlightImages.get(wordId);
+  if (pending) {
+    return pending;
+  }
+
+  const job = (async (): Promise<string | null> => {
+    try {
+      const target = new File(Paths.document, `frenchiny-word-img-${wordId}.jpg`);
+      const req = await api.getWordImageRequest(wordId);
+      await File.downloadFileAsync(req.url, target, {
+        headers: req.headers,
+        idempotent: true,
+      });
+      if (target.exists && target.size > 0) {
+        return target.uri;
+      }
+      return null;
+    } catch {
+      return null;
+    } finally {
+      inFlightImages.delete(wordId);
+    }
+  })();
+
+  inFlightImages.set(wordId, job);
+  return job;
+}
+
+/**
+ * Removes everything this app cached on the phone: the offline snapshots (every
+ * learning language), the pending-answers queue and the cached word images.
+ * Keeps the language preferences (and the login token, which lives in SecureStore).
+ * Tries every file, then throws the first failure so the caller can show it.
+ */
+export function clearLocalData(): void {
+  let failure: unknown = null;
+  for (const entry of new Directory(Paths.document).list()) {
+    const name = entry.name;
+    const isSnapshot =
+      name === LEGACY_SNAPSHOT_FILE || (name.startsWith('frenchiny-offline-snapshot-') && name.endsWith('.json'));
+    const isImage = name.startsWith('frenchiny-word-img-') && name.endsWith('.jpg');
+    if (!isSnapshot && !isImage && name !== PENDING_FILE) continue;
+    try {
+      entry.delete();
+    } catch (err) {
+      failure = failure ?? err;
+    }
+  }
+  if (failure) throw failure;
 }

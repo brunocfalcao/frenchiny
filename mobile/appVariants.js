@@ -43,6 +43,14 @@ function resolveVariant(env = process.env, nativeVariantFile = NATIVE_VARIANT_FI
   }
 
   const tunnelPass = variant.sendsTunnelPass ? (env.FRENCHINY_TUNNEL_PASS ?? '').trim() : '';
+  const localUrls =
+    key === 'local'
+      ? (env.FRENCHINY_LOCAL_API_URLS ?? '')
+          .split(',')
+          .map((u) => u.trim())
+          .filter(Boolean)
+      : [];
+  const apiUrls = Array.from(new Set([...localUrls, variant.apiUrl]));
 
   return {
     key,
@@ -50,6 +58,7 @@ function resolveVariant(env = process.env, nativeVariantFile = NATIVE_VARIANT_FI
     bundleIdentifier: variant.bundleIdentifier,
     scheme: variant.scheme,
     apiUrl: variant.apiUrl,
+    apiUrls,
     tunnelPass: tunnelPass === '' ? null : tunnelPass,
   };
 }

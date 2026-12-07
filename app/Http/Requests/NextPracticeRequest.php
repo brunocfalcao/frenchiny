@@ -20,6 +20,7 @@ class NextPracticeRequest extends FormRequest
             'exclude_ids' => ['nullable', 'array', 'max:50'],
             'exclude_ids.*' => ['integer'],
             'mistakes_only' => ['nullable', 'boolean'],
+            'category' => ['nullable', 'string', 'max:60'],
             'limit' => ['nullable', 'integer', 'min:1', 'max:12'],
         ];
     }

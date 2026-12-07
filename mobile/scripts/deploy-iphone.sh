@@ -27,8 +27,20 @@ DERIVED="${FRENCHINY_DERIVED_DATA:-$HOME/Library/Developer/Xcode/DerivedData/Fre
 APP="$DERIVED/Build/Products/Release-iphoneos/Frenchiny.app"
 
 export FRENCHINY_APP_VARIANT="$VARIANT"
-if [ "$VARIANT" != "local" ]; then
+if [ "$VARIANT" = "local" ]; then
+  LAN_URLS=""
+  LAN_IP="$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || true)"
+  LOCAL_HOST="$(scutil --get LocalHostName 2>/dev/null || true)"
+  if [ -n "$LAN_IP" ]; then
+    LAN_URLS="http://${LAN_IP}:8090/api"
+  fi
+  if [ -n "$LOCAL_HOST" ]; then
+    LAN_URLS="${LAN_URLS:+${LAN_URLS},}http://${LOCAL_HOST}.local:8090/api"
+  fi
+  export FRENCHINY_LOCAL_API_URLS="$LAN_URLS"
+else
   unset FRENCHINY_TUNNEL_PASS
+  unset FRENCHINY_LOCAL_API_URLS
 fi
 
 export EXPO_USE_PRECOMPILED_MODULES=0
@@ -67,10 +79,11 @@ codesign --verify --deep --strict "$APP"
 BUILT="$(node -e '
   const c = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
   const e = c.extra || {};
-  process.stdout.write([e.appVariant || "", e.apiUrl || "", e.tunnelPass ? "pass" : "nopass"].join(" "));
+  const urls = Array.isArray(e.apiUrls) ? e.apiUrls.join(",") : "";
+  process.stdout.write([e.appVariant || "", e.apiUrl || "", e.tunnelPass ? "pass" : "nopass", urls].join(" "));
 ' "$APP/EXConstants.bundle/app.config")"
 WANT_API="$(node -p "require('../appVariants').resolveVariant().apiUrl")"
-read -r BUILT_VARIANT BUILT_API BUILT_PASS <<< "$BUILT"
+read -r BUILT_VARIANT BUILT_API BUILT_PASS BUILT_URLS <<< "$BUILT"
 if [ "$BUILT_VARIANT" != "$VARIANT" ] || [ "$BUILT_API" != "$WANT_API" ]; then
   echo "Mix-up guard: built '$BUILT_VARIANT' ($BUILT_API), expected '$VARIANT' ($WANT_API). Not installed." >&2
   exit 66
@@ -79,7 +92,11 @@ if [ "$VARIANT" != "local" ] && [ "$BUILT_PASS" = "pass" ]; then
   echo "Mix-up guard: production app must never carry the Mac tunnel pass. Not installed." >&2
   exit 66
 fi
-echo "Built app checked: $BUILT_VARIANT -> $BUILT_API ($BUILT_PASS)."
+if [ "$VARIANT" != "local" ] && echo "$BUILT_URLS" | grep -q 'http://'; then
+  echo "Mix-up guard: production app must never carry local LAN URLs ($BUILT_URLS). Not installed." >&2
+  exit 66
+fi
+echo "Built app checked: $BUILT_VARIANT -> $BUILT_URLS ($BUILT_PASS)."
 
 xcrun devicectl device install app --device "$DEVICE" "$APP"
 echo "Installed Frenchiny ($VARIANT) on iPhone."

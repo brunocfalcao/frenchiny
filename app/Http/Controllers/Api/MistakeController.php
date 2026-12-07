@@ -18,18 +18,21 @@ class MistakeController extends Controller
     {
         /** @var User $user */
         $user = $request->user();
+        $language = $user->learningLanguage();
 
         $mistakes = ExerciseReview::query()
             ->with('exercise')
             ->where('user_id', $user->id)
             ->needsAttention()
+            ->whereHas('exercise', fn ($q) => $q->where('language', $language))
             ->orderByDesc('last_answered_at')
             ->limit(40)
             ->get();
 
         return response()->json([
+            'language' => $language,
             'mistakes' => MistakeResource::collection($mistakes)->resolve($request),
-            'progress' => $learning->statsFor($user),
+            'progress' => $learning->statsFor($user, $language),
         ]);
     }
 }

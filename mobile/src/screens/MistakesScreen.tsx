@@ -5,23 +5,27 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api, ExerciseItem, MistakeItem, ProgressStats } from '../api/client';
 import { PrimaryAction, SecondaryAction, SectionKicker, TagPill } from '../components/flat/FlatControls';
 import { tabBarClearance } from '../components/GlassTabBar';
+import { uiStrings } from '../i18n';
 import { colors, gap, radius, spacing, type, usePalette } from '../theme';
 
 export function MistakesScreen({
   mistakes,
   progress,
+  learningLanguage,
   loading,
   onRefresh,
   onStartMistakesReview,
 }: {
   mistakes: MistakeItem[];
   progress: ProgressStats | null;
+  learningLanguage: string;
   loading: boolean;
   onRefresh: () => void;
   onStartMistakesReview: (exercises: ExerciseItem[]) => void;
 }) {
   const insets = useSafeAreaInsets();
   const pal = usePalette();
+  const t = uiStrings(learningLanguage);
   const [launching, setLaunching] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -71,24 +75,24 @@ export function MistakesScreen({
       showsVerticalScrollIndicator={false}
     >
       <View>
-        <SectionKicker label="PROGRESSION & RÉVISION" />
-        <Text style={styles.pageTitle}>À revoir</Text>
-        <Text style={styles.subtitle}>Tes phrases manquées reviennent jusqu’à devenir naturelles.</Text>
+        <SectionKicker label={t.mistakesKicker} />
+        <Text style={styles.pageTitle}>{t.mistakesTitle}</Text>
+        <Text style={styles.subtitle}>{t.mistakesSubtitle}</Text>
       </View>
 
       {progress && (
         <View style={styles.statsRow}>
           <View style={[styles.statBox, { borderColor: pal.line }]}>
             <Text style={styles.statValue}>{progress.streak_days}</Text>
-            <Text style={styles.statLabel}>Jours</Text>
+            <Text style={styles.statLabel}>{t.daysLabel}</Text>
           </View>
           <View style={[styles.statBox, { borderColor: pal.line }]}>
             <Text style={[styles.statValue, { color: pal.green }]}>{progress.total_mastered}</Text>
-            <Text style={styles.statLabel}>Acquises</Text>
+            <Text style={styles.statLabel}>{t.masteredLabel}</Text>
           </View>
           <View style={[styles.statBox, { borderColor: pal.line }]}>
             <Text style={[styles.statValue, { color: pal.amber }]}>{progress.missed_due_count}</Text>
-            <Text style={styles.statLabel}>À revoir</Text>
+            <Text style={styles.statLabel}>{t.toReviewLabel}</Text>
           </View>
         </View>
       )}
@@ -96,14 +100,14 @@ export function MistakesScreen({
       <View style={styles.actionStack}>
         {mistakes.length > 0 && (
           <PrimaryAction
-            label={launching ? 'Préparation…' : 'Réviser mes erreurs'}
+            label={launching ? t.loadingSession : t.reviewMistakes}
             icon="refresh"
             disabled={launching}
             onPress={() => void handleReviewMistakes()}
           />
         )}
         <SecondaryAction
-          label={generating ? 'Demande envoyée…' : 'Générer de nouvelles phrases'}
+          label={generating ? t.generating : t.generateNew}
           icon="sparkles-outline"
           disabled={generating}
           onPress={() => void handleGenerateMore()}
@@ -113,11 +117,9 @@ export function MistakesScreen({
 
       {mistakes.length === 0 ? (
         <View style={[styles.card, { borderColor: pal.line }]}>
-          <TagPill label="TOUT EST PROPRE" tone="green" />
-          <Text style={styles.emptyTitle}>Aucune phrase en attente</Text>
-          <Text style={styles.supportText}>
-            Dès que tu hésites sur un verbe ou une tournure, la phrase apparaîtra ici avec son explication.
-          </Text>
+          <TagPill label={t.allClean} tone="green" />
+          <Text style={styles.emptyTitle}>{t.noMistakesTitle}</Text>
+          <Text style={styles.supportText}>{t.noMistakesBody}</Text>
         </View>
       ) : (
         mistakes.map((item) => (
@@ -129,11 +131,11 @@ export function MistakesScreen({
             <Text style={styles.fullSentence}>{item.full_sentence}</Text>
             <View style={styles.answerRow}>
               <Text style={[styles.correctAnswer, { color: pal.green }]}>
-                Bonne réponse : {item.missing_word}
+                {t.correctAnswerPrefix}{item.missing_word}
               </Text>
               {item.last_chosen_option && item.last_chosen_option !== item.missing_word && (
                 <Text style={[styles.wrongAnswer, { color: pal.red }]}>
-                  Ton choix : {item.last_chosen_option}
+                  {t.yourChoicePrefix}{item.last_chosen_option}
                 </Text>
               )}
             </View>
